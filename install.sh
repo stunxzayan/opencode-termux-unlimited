@@ -1200,7 +1200,35 @@ exit(0 if target in data else 1)
 
     echo -n "[*] Validating ~/.config/opencode/opencode.jsonc... "
     if [ -f "$CONFIG_DIR/opencode.jsonc" ]; then
-        if python3 -c "import json; json.load(open('$CONFIG_DIR/opencode.jsonc'))" 2>/dev/null; then
+        if python3 - "$CONFIG_DIR/opencode.jsonc" <<'PY' 2>/dev/null
+import json, re, sys
+raw = open(sys.argv[1], encoding="utf-8").read()
+out, i, n = [], 0, len(raw)
+in_str = esc = False
+while i < n:
+    c = raw[i]
+    nxt = raw[i + 1] if i + 1 < n else ""
+    if in_str:
+        out.append(c)
+        if esc: esc = False
+        elif c == "\\": esc = True
+        elif c == '"': in_str = False
+        i += 1
+        continue
+    if c == '"':
+        in_str = True; out.append(c); i += 1; continue
+    if c == "/" and nxt == "/":
+        while i < n and raw[i] != "\n": i += 1
+        out.append("\n"); continue
+    if c == "/" and nxt == "*":
+        i += 2
+        while i < n and not (raw[i] == "*" and i + 1 < n and raw[i + 1] == "/"): i += 1
+        i += 2; continue
+    out.append(c); i += 1
+s = re.sub(r",\s*([}\]])", r"\1", "".join(out))
+json.loads(s or "{}")
+PY
+        then
             echo -e "${GREEN}VALID${NC}"
         else
             echo -e "${RED}SYNTAX ERROR${NC}"
