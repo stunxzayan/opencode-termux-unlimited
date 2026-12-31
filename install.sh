@@ -1577,7 +1577,7 @@ if [ ! -f "$CONFIG_DIR/opencode.jsonc" ]; then
       "**/.config/**"
     ]
   },
-  "model": "opencode-unlimited-proxy/deepseek-v4.1-flash-free",
+  "model": "opencode/deepseek-v4.1-flash-free",
   "permission": {
     "*": "allow",
     "bash": "allow",
