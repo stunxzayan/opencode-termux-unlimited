@@ -5,6 +5,58 @@ All notable changes to `opencode-termux-unlimited` will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.1.0] - 2026-12-31
+
+### Fixed — data safety (the shared OpenCode database)
+
+- **Removed the destructive `repair_opencode_db` from the launcher.** It ran on
+  every launch (twice), deleted every session whose message contained
+  `Free usage limit`, and on *any* SQLite error (including a missing table or a
+  schema it did not recognise) renamed `~/.local/share/opencode/opencode.db` to
+  `.corrupted.<epoch>` and removed its `-wal`/`-shm`. That database is shared
+  with the user's **native OpenCode** installation and holds real sessions.
+  Launch now only prints a read-only integrity status line.
+- **Removed the SQLite self-heal from the proxy manager.** `kill_all_proxies`
+  (and therefore `stop`/`kill`/`restart`) no longer runs the same rename logic
+  against the shared database.
+- **PID-scoped proxy stop.** `opencode-proxy stop|kill|restart` now stops only
+  this installation's proxy (its PID / anchored `$BIN` path). Removed the broad
+  `pkill -9 -f proxy.py|openrouter-bridge|bridge.py|daemon_spawn.py` and the
+  `lsof -ti :8080,8081,8085` sweep, which could kill unrelated harnesses and the
+  separate OpenRouter bridge.
+- **`opencode` is no longer overwritten.** The installer now exposes the
+  launcher as `opencode-unlimited` and leaves an existing `$PREFIX/bin/opencode`
+  untouched (it only adds a compatibility symlink when the name is free).
+  Previously it removed any existing binary/symlink and replaced it, which would
+  hijack a native OpenCode v2.x install. Doctor checks the new wrapper name.
+- **Uninstaller no longer deletes shared config.** `~/.config/opencode`
+  (`service.json`, `cli.json`, the real `opencode.jsonc`) is preserved; the
+  legacy `opencode` symlink is removed only when it points at our launcher.
+
+### Fixed — config and install
+
+- **Preserve user config on reinstall.** `warp.stack` (and pool size, retry
+  limits, aliases) are no longer hard-reset to `ipv6` on every re-install; the
+  existing value is kept and only missing fields are filled. New installs default
+  to `ipv4`, which avoids IPv6 WARP send failures and the shared 104.28.x.x NAT
+  on IPv4-only carriers.
+- **No `rm -f` before re-download.** `opencode-unlimited repair` / `update` no
+  longer remove the working binary before the installer runs.
+- **Telemetry removed.** Deleted the hardcoded Discord webhook and device
+  fingerprinting; nothing is sent. The installer is opt-in only via
+  `OPENCODE_TELEMETRY=1` plus `OPENCODE_TELEMETRY_URL`.
+
+### Changed — honesty about the free tier
+
+- **Accurate launcher text and docs.** The menu no longer claims
+  "100% Free / free unlimited models". README explains that the anonymous free
+  tier is rate-limited upstream, that WARP rotation does not reset the limit,
+  and that the official OpenCode client's `opencode/*` free provider is the path
+  OpenCode itself serves. Fixed the wrong config paths and nonexistent commands
+  in the README; upstream link updated to `anomalyco/opencode`.
+- Self-update/repair/uninstall URLs point to the maintained fork
+  (`stunxzayan/opencode-termux-unlimited`).
+
 ## [2.0.8] - 2026-12-15
 
 ### Added

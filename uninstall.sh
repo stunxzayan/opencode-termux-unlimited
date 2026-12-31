@@ -14,35 +14,34 @@ NC='\033[0m'
 echo -e "${CYAN}${BOLD}=== OpenCode Termux Unlimited Uninstaller ===${NC}"
 
 echo "[*] Stopping active background daemons..."
-pkill -9 -f "opencode2api" 2>/dev/null || true
-pkill -9 -f "openrouter-bridge" 2>/dev/null || true
-pkill -9 -f "opencode-bin" 2>/dev/null || true
-pkill -9 -f "daemon_spawn.py" 2>/dev/null || true
+# Stop only this install's proxy/bridge via their own managers (PID-scoped),
+# never a broad `pkill -9 -f opencode2api` that could hit another harness.
+[ -x "$HOME/.local/bin/opencode-proxy" ] && "$HOME/.local/bin/opencode-proxy" stop >/dev/null 2>&1 || true
+[ -x "$HOME/.local/bin/openrouter-bridge" ] && "$HOME/.local/bin/openrouter-bridge" stop >/dev/null 2>&1 || true
 
 echo "[*] Removing installed binaries and wrappers..."
-rm -f "$HOME/.local/bin/opencode"
-rm -f "$HOME/.local/bin/opencode-bin"
-rm -f "$HOME/.local/bin/opencode-bin.orig"
-rm -f "$HOME/.local/bin/opencode-proxy"
-rm -f "$HOME/.local/bin/openrouter-bridge"
-rm -f "/data/data/com.termux/files/usr/bin/opencode" 2>/dev/null || true
+# >>> launcher command cleanup (preserve native opencode)
+rm -f "$HOME/.local/bin/opencode" 2>/dev/null || true
+rm -f "$HOME/.local/bin/opencode-bin" 2>/dev/null || true
+rm -f "$HOME/.local/bin/opencode-bin.orig" 2>/dev/null || true
+rm -f "$HOME/.local/bin/opencode-proxy" 2>/dev/null || true
+rm -f "$HOME/.local/bin/openrouter-bridge" 2>/dev/null || true
+rm -f "${PREFIX:-/data/data/com.termux/files/usr}/bin/opencode-unlimited" 2>/dev/null || true
+# Remove the legacy `opencode` command only when it is our symlink.
+if [ -L "${PREFIX:-/data/data/com.termux/files/usr}/bin/opencode" ] && \
+   [ "$(readlink "${PREFIX:-/data/data/com.termux/files/usr}/bin/opencode" 2>/dev/null || true)" = "$HOME/.local/bin/opencode" ]; then
+    rm -f "${PREFIX:-/data/data/com.termux/files/usr}/bin/opencode" 2>/dev/null || true
+fi
+# <<< launcher command cleanup
 
 echo "[*] Removing proxy runtimes and engines..."
 rm -rf "$HOME/.opencode-proxy"
 rm -rf "$HOME/.local/share/openrouter-bridge"
 
-echo -e "\n${YELLOW}Do you also want to remove OpenCode configurations and session history (~/.config/opencode)? [y/N]: ${NC}"
-read -r -t 10 keep_conf || keep_conf="n"
-case "$keep_conf" in
-    [yY][eE][sS]|[yY])
-        echo "[*] Removing configurations..."
-        rm -rf "$HOME/.config/opencode"
-        rm -rf "$HOME/.config/openrouter-bridge"
-        echo -e "${GREEN}[+] Configurations removed.${NC}"
-        ;;
-    *)
-        echo "[*] Preserving ~/.config/opencode (user configurations and history intact)."
-        ;;
-esac
+# ~/.config/opencode is shared with the native OpenCode installation (it holds
+# service.json, cli.json, and the real opencode.jsonc). Never delete it here.
+# The proxy entry can be removed from opencode.jsonc by hand if desired.
+echo "[*] Preserving ~/.config/opencode (shared with native OpenCode; edit it by hand if you want the proxy provider removed)."
+rm -rf "$HOME/.config/openrouter-bridge" 2>/dev/null || true
 
 echo -e "\n${GREEN}${BOLD}[✓] Uninstallation complete! OpenCode has been removed cleanly.${NC}"
